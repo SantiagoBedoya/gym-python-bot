@@ -316,6 +316,133 @@ def create_tools(get_session_fn):
 
             return "\n".join(lines)
 
+    @tool
+    def add_exercise_to_routine(
+        routine_name: str,
+        exercise_name: str,
+        target_sets: int,
+        target_reps: str,
+        target_weight: float = 0.0,
+    ) -> str:
+        """
+        Add a new exercise to an existing routine.
+        - routine_name: name of the routine
+        - exercise_name: name of the exercise to add
+        - target_sets: number of sets
+        - target_reps: rep range (e.g. '8-12' or '10')
+        - target_weight: target weight in kg (0 if bodyweight)
+        """
+        with get_session_fn() as session:
+            routine = (
+                session.query(Routine)
+                .filter(Routine.name.ilike(f"%{routine_name}%"))
+                .first()
+            )
+            if not routine:
+                return f"No encontré una rutina llamada '{routine_name}'."
+
+            already = any(
+                ex.exercise_name.lower() == exercise_name.lower()
+                for ex in routine.exercises
+            )
+            if already:
+                return f"'{exercise_name}' ya existe en la rutina '{routine.name}'. Usa update_routine_exercise para modificarlo."
+
+            order = len(routine.exercises)
+            re = RoutineExercise(
+                routine_id=routine.id,
+                exercise_name=exercise_name,
+                target_sets=target_sets,
+                target_reps=target_reps,
+                target_weight=target_weight if target_weight > 0 else None,
+                order=order,
+            )
+            session.add(re)
+            session.commit()
+            return f"'{exercise_name}' agregado a la rutina '{routine.name}'."
+
+    @tool
+    def update_routine_exercise(
+        routine_name: str,
+        exercise_name: str,
+        target_sets: int = 0,
+        target_reps: str = "",
+        target_weight: float = -1.0,
+    ) -> str:
+        """
+        Update an existing exercise in a routine.
+        Only the fields provided (non-default) will be updated.
+        - routine_name: name of the routine
+        - exercise_name: name of the exercise to update
+        - target_sets: new number of sets (0 = no change)
+        - target_reps: new rep range e.g. '8-12' (empty = no change)
+        - target_weight: new target weight in kg (-1 = no change, 0 = bodyweight)
+        """
+        with get_session_fn() as session:
+            routine = (
+                session.query(Routine)
+                .filter(Routine.name.ilike(f"%{routine_name}%"))
+                .first()
+            )
+            if not routine:
+                return f"No encontré una rutina llamada '{routine_name}'."
+
+            exercise = next(
+                (
+                    ex
+                    for ex in routine.exercises
+                    if ex.exercise_name.lower() == exercise_name.lower()
+                ),
+                None,
+            )
+            if not exercise:
+                return f"No encontré '{exercise_name}' en la rutina '{routine.name}'."
+
+            if target_sets > 0:
+                exercise.target_sets = target_sets
+            if target_reps:
+                exercise.target_reps = target_reps
+            if target_weight >= 0:
+                exercise.target_weight = target_weight if target_weight > 0 else None
+
+            session.commit()
+            weight_str = f" @ {exercise.target_weight} kg" if exercise.target_weight else ""
+            return (
+                f"'{exercise.exercise_name}' actualizado: "
+                f"{exercise.target_sets}×{exercise.target_reps}{weight_str}."
+            )
+
+    @tool
+    def remove_exercise_from_routine(routine_name: str, exercise_name: str) -> str:
+        """
+        Remove an exercise from a routine.
+        - routine_name: name of the routine
+        - exercise_name: name of the exercise to remove
+        """
+        with get_session_fn() as session:
+            routine = (
+                session.query(Routine)
+                .filter(Routine.name.ilike(f"%{routine_name}%"))
+                .first()
+            )
+            if not routine:
+                return f"No encontré una rutina llamada '{routine_name}'."
+
+            exercise = next(
+                (
+                    ex
+                    for ex in routine.exercises
+                    if ex.exercise_name.lower() == exercise_name.lower()
+                ),
+                None,
+            )
+            if not exercise:
+                return f"No encontré '{exercise_name}' en la rutina '{routine.name}'."
+
+            session.delete(exercise)
+            session.commit()
+            return f"'{exercise_name}' eliminado de la rutina '{routine.name}'."
+
     return [
         start_workout,
         log_set,
@@ -324,4 +451,7 @@ def create_tools(get_session_fn):
         list_routines,
         get_workout_history,
         get_exercise_progress,
+        add_exercise_to_routine,
+        update_routine_exercise,
+        remove_exercise_from_routine,
     ]
