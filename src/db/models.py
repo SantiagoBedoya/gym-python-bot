@@ -60,6 +60,7 @@ class WorkoutSession(Base):
         DateTime(timezone=True), nullable=True
     )
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    report: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     routine: Mapped["Routine | None"] = relationship(back_populates="sessions")
     sets: Mapped[list["SessionSet"]] = relationship(

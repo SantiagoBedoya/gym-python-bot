@@ -317,6 +317,97 @@ def create_tools(get_session_fn):
             return "\n".join(lines)
 
     @tool
+    def get_last_exercise_data(exercise_name: str) -> str:
+        """
+        Get the sets, reps, and weight from the most recent completed session
+        where this exercise was logged. Use this before suggesting an exercise
+        so the user knows what they did last time.
+        """
+        with get_session_fn() as session:
+            sets = (
+                session.query(SessionSet)
+                .join(WorkoutSession)
+                .filter(
+                    WorkoutSession.completed_at.isnot(None),
+                    SessionSet.exercise_name.ilike(f"%{exercise_name}%"),
+                )
+                .order_by(WorkoutSession.completed_at.desc())
+                .all()
+            )
+
+            if not sets:
+                return f"Sin historial previo de '{exercise_name}'."
+
+            # Take only the most recent session
+            last_session_id = sets[0].session_id
+            last_session_sets = [s for s in sets if s.session_id == last_session_id]
+            ws = last_session_sets[0].session
+            date = ws.completed_at.strftime("%d/%m/%Y")
+
+            lines = [f"Última sesión de {last_session_sets[0].exercise_name} ({date}):"]
+            for s in sorted(last_session_sets, key=lambda x: x.set_number):
+                w = f"{s.weight_kg} kg" if s.weight_kg else "peso corporal"
+                lines.append(f"  Serie {s.set_number}: {s.reps} reps × {w}")
+            return "\n".join(lines)
+
+    @tool
+    def save_session_report(report: str) -> str:
+        """
+        Save an AI-generated analysis report to the most recently completed
+        workout session. Call this after finish_workout with the objective
+        analysis to enable progressive overload guidance in future sessions.
+        - report: structured analysis text (volume, progression, recommendations)
+        """
+        with get_session_fn() as session:
+            last_session = (
+                session.query(WorkoutSession)
+                .filter(WorkoutSession.completed_at.isnot(None))
+                .order_by(WorkoutSession.completed_at.desc())
+                .first()
+            )
+            if not last_session:
+                return "No hay sesiones completadas para guardar el reporte."
+
+            last_session.report = report
+            session.commit()
+            return "Reporte de sesión guardado."
+
+    @tool
+    def get_routine_reports(routine_name: str, limit: int = 3) -> str:
+        """
+        Get the AI-generated analysis reports from past sessions of a specific
+        routine. Use this when starting a session to review prior performance
+        and guide progressive overload recommendations.
+        - routine_name: name of the routine
+        - limit: number of past reports to retrieve (default 3)
+        """
+        limit = min(limit, 5)
+        with get_session_fn() as session:
+            sessions = (
+                session.query(WorkoutSession)
+                .join(Routine)
+                .filter(
+                    Routine.name.ilike(f"%{routine_name}%"),
+                    WorkoutSession.completed_at.isnot(None),
+                    WorkoutSession.report.isnot(None),
+                )
+                .order_by(WorkoutSession.completed_at.desc())
+                .limit(limit)
+                .all()
+            )
+
+            if not sessions:
+                return f"No hay reportes previos para la rutina '{routine_name}'."
+
+            lines = []
+            for ws in sessions:
+                date = ws.completed_at.strftime("%d/%m/%Y")
+                lines.append(f"--- Sesión {date} ---")
+                lines.append(ws.report)
+                lines.append("")
+            return "\n".join(lines).strip()
+
+    @tool
     def add_exercise_to_routine(
         routine_name: str,
         exercise_name: str,
@@ -451,6 +542,9 @@ def create_tools(get_session_fn):
         list_routines,
         get_workout_history,
         get_exercise_progress,
+        get_last_exercise_data,
+        save_session_report,
+        get_routine_reports,
         add_exercise_to_routine,
         update_routine_exercise,
         remove_exercise_from_routine,
