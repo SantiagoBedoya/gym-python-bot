@@ -504,6 +504,64 @@ def create_tools(get_session_fn):
             )
 
     @tool
+    def get_routine_exercises(routine_name: str) -> str:
+        """
+        Get all exercises in a routine in order. Use this to know what exercise
+        comes next during a workout session.
+        - routine_name: name of the routine
+        """
+        with get_session_fn() as session:
+            routine = (
+                session.query(Routine)
+                .filter(Routine.name.ilike(f"%{routine_name}%"))
+                .first()
+            )
+            if not routine:
+                return f"No encontré una rutina llamada '{routine_name}'."
+
+            if not routine.exercises:
+                return f"La rutina '{routine.name}' no tiene ejercicios."
+
+            lines = []
+            for ex in sorted(routine.exercises, key=lambda x: x.order):
+                weight = f" @ {ex.target_weight} kg" if ex.target_weight else ""
+                lines.append(f"{ex.order + 1}. {ex.exercise_name}: {ex.target_sets}×{ex.target_reps}{weight}")
+            return "\n".join(lines)
+
+    @tool
+    def get_next_exercise(routine_name: str, current_exercise: str = "") -> str:
+        """
+        Get the next exercise in a routine after the current one.
+        If current_exercise is empty, returns the first exercise.
+        Returns empty string if there is no next exercise.
+        - routine_name: name of the routine
+        - current_exercise: name of the exercise just completed (empty = first exercise)
+        """
+        with get_session_fn() as session:
+            routine = (
+                session.query(Routine)
+                .filter(Routine.name.ilike(f"%{routine_name}%"))
+                .first()
+            )
+            if not routine:
+                return ""
+
+            exercises = sorted(routine.exercises, key=lambda x: x.order)
+            if not current_exercise:
+                return exercises[0].exercise_name if exercises else ""
+
+            idx = next(
+                (
+                    i
+                    for i, ex in enumerate(exercises)
+                    if ex.exercise_name.lower() == current_exercise.lower()
+                ),
+                -1,
+            )
+            next_idx = idx + 1
+            return exercises[next_idx].exercise_name if next_idx < len(exercises) else ""
+
+    @tool
     def remove_exercise_from_routine(routine_name: str, exercise_name: str) -> str:
         """
         Remove an exercise from a routine.
@@ -545,6 +603,8 @@ def create_tools(get_session_fn):
         get_last_exercise_data,
         save_session_report,
         get_routine_reports,
+        get_routine_exercises,
+        get_next_exercise,
         add_exercise_to_routine,
         update_routine_exercise,
         remove_exercise_from_routine,
