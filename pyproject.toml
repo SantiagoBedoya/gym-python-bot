@@ -1,14 +1,14 @@
 [project]
 name = "gym-python-bot"
 version = "0.1.0"
-description = "Telegram bot for tracking gym sessions and routines, powered by Claude AI"
+description = "Telegram bot for tracking gym sessions and routines, powered by OpenAI"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
     "alembic>=1.18.4",
     "asyncpg>=0.31.0",
     "langchain>=1.2.15",
-    "langchain-anthropic>=1.4.0",
+    "langchain-openai>=0.3.0",
     "langchain-community>=0.4.1",
     "psycopg2-binary>=2.9.11",
     "pydantic>=2.12.5",

@@ -4,7 +4,7 @@ LangGraph ReAct agent powered by Claude.
 
 from contextlib import contextmanager
 
-from langchain_anthropic import ChatAnthropic
+from langchain_openai import ChatOpenAI
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.prebuilt import create_react_agent
 
@@ -60,9 +60,9 @@ Idioma: español.
 _checkpointer = MemorySaver()
 
 # Shared model
-_model = ChatAnthropic(
-    model="claude-haiku-4-5-20251001",
-    api_key=settings.anthropic_api_key,
+_model = ChatOpenAI(
+    model="gpt-5.4-mini",
+    api_key=settings.openai_api_key,
 )
 
 
