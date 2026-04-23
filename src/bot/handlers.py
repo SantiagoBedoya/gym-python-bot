@@ -42,7 +42,8 @@ async def help_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     await update.message.reply_text(
         "Comandos disponibles:\n\n"
         "/start — Iniciar el bot\n"
-        "/help — Mostrar esta ayuda\n\n"
+        "/help — Mostrar esta ayuda\n"
+        "/clear — Limpiar conversación actual\n\n"
         "También puedes hablarme en lenguaje natural:\n"
         '• "Inicia entrenamiento"\n'
         '• "Registra 3x10 de sentadillas con 100 kg"\n'
@@ -51,6 +52,13 @@ async def help_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         '• "Muéstrame mis rutinas"\n'
         '• "¿Cómo he progresado en press banca?"'
     )
+
+
+async def clear_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    from src.agent.agent import clear_thread_messages
+
+    clear_thread_messages()
+    await update.message.reply_text("Conversación limpiada 💣\n\nAhora we'll start fresh.")
 
 
 async def message_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -78,5 +86,6 @@ def build_application() -> Application:
     app = Application.builder().token(settings.telegram_bot_token).build()
     app.add_handler(CommandHandler("start", start_handler))
     app.add_handler(CommandHandler("help", help_handler))
+    app.add_handler(CommandHandler("clear", clear_handler))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, message_handler))
     return app

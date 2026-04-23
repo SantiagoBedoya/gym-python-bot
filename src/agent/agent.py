@@ -87,6 +87,13 @@ def _get_agent():
     return _agent
 
 
+def clear_thread_messages() -> None:
+    """Clear messages for today's thread."""
+    from datetime import date
+    thread_id = f"main-{date.today()}"
+    _checkpointer.delete_thread(thread_id)
+
+
 def run_agent(message: str) -> str:
     """Invoke the agent synchronously."""
     from datetime import date
